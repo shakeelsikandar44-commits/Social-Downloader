@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Social Downloader",
+    "slug": "social-downloader",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "plugins": [
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Videos gallery mein save karne ke liye ijazat dein."
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.shakeel.socialdownloader"
+    },
+    "ios": {
+      "bundleIdentifier": "com.shakeel.socialdownloader"
+    }
+  }
+}
