@@ -1,0 +1,40 @@
+<!doctype html><html lang="ur-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Social Downloader</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101014;color:#fff;font:16px system-ui,sans-serif}
+main{max-width:420px;margin:auto;padding:32px 20px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0 0 8px}label,small{color:#aaa}
+select,input,button{width:100%;border:0;border-radius:12px;padding:16px;font:inherit;background:#1d1d24;color:#fff}
+button{background:#e5383b;font-weight:600}button.n{background:#3a3a46}button:disabled{opacity:.5}
+a{color:#7db7ff}p{text-align:center;margin:0}
+</style></head><body><main>
+<h1>Social Downloader</h1>
+<label for="p">Platform</label>
+<select id="p"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select>
+<label for="u">Video link</label><input id="u" type="url" placeholder="Link paste karein">
+<label for="k">Access key (sirf pehli baar)</label><input id="k" type="password">
+<button data-q="hd">Download in HD Quality</button>
+<button data-q="normal" class="n">Download in Normal Quality</button>
+<p id="s" aria-live="polite"></p><p><a id="a" hidden>Video save karein</a></p>
+<small>Sirf apni ya ijazat wali videos download karein.</small>
+</main><script>
+const $=id=>document.getElementById(id),buttons=[...document.querySelectorAll('button')];
+try{$('k').value=localStorage.getItem('key')||''}catch{}
+buttons.forEach(b=>b.onclick=async()=>{
+  if(!$('u').value.trim()){$('s').textContent='Link paste karein';return}
+  try{localStorage.setItem('key',$('k').value)}catch{}
+  buttons.forEach(x=>x.disabled=true);$('a').hidden=true;
+  $('s').textContent='Video tayyar ho rahi hai, intezar karein...';
+  try{
+    const q=new URLSearchParams({platform:$('p').value,quality:b.dataset.q,url:$('u').value.trim()});
+    const r=await fetch('/download?'+q,{headers:{'X-API-Key':$('k').value.trim()}});
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||'Download nahi ho saka')}
+    if($('a').href)URL.revokeObjectURL($('a').href);
+    $('a').href=URL.createObjectURL(await r.blob());$('a').download='video-'+Date.now()+'.mp4';
+    $('a').hidden=false;$('a').click();
+    $('s').textContent='✅ Video tayyar hai. Download shuru na ho to neeche link dabayein.';
+  }catch(e){$('s').textContent='❌ '+e.message}
+  buttons.forEach(x=>x.disabled=false);
+});
+</script></body></html>

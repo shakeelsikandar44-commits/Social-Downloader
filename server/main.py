@@ -20,6 +20,11 @@ MAX_BYTES = int(os.getenv("MAX_MB", "300")) * 1024 * 1024
 SLOTS = threading.BoundedSemaphore(int(os.getenv("MAX_JOBS", "3")))
 
 
+@app.get("/")
+def home():
+    return FileResponse(Path(__file__).with_name("index.html"))
+
+
 @app.get("/health")
 def health():
     return {"ok": True}

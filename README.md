@@ -1,30 +1,20 @@
 # Social Downloader
 
-Zaroorat: Node.js, Python 3.10+, ffmpeg, aur YouTube ke liye Deno.
+## Chalane ka tareeqa (GitHub Codespaces)
+1. Code → Codespaces → Create codespace on main
+2. Terminal mein: `bash start.sh`
+3. Jo APP LINK aur ACCESS KEY dikhe, phone ke browser mein istemal karein.
 
-## Server
-    cd server
-    pip install -r requirements.txt
-    uvicorn main:app --host 0.0.0.0 --port 8000
+Terminal band ya codespace stop hone par app band ho jati hai.
 
-## App
-Pehle app/.env.example ko app/.env naam se copy karke server ka address likhein.
-
-    cd app
-    npm install
-    npx expo start
-
-Phone aur computer ek hi WiFi par hon.
-Android par Expo Go gallery save rok sakta hai; us surat mein: npx expo run:android
-
-Sirf apni ya ijazat wali videos download karein. Server ko internet par public na karein.
-Agar koi platform kaam karna band kare: pip install -U "yt-dlp[default]"
-
-## Production
+## Apne server par (Docker)
     cd server
     docker build -t social-downloader .
     docker run -p 8000:8000 -e API_KEY=lambi-random-key social-downloader
 
-- Server ko HTTPS ke peeche chalayein aur wahi https address app/.env mein dein.
-- API key app ke andar hoti hai, is liye nikali ja sakti hai. Public release se pehle user login aur rate limit zaroori hain.
-- APK: cd app && npx eas-cli build -p android --profile preview
+Public release se pehle HTTPS, user login aur rate limit zaroori hain.
+
+## Mobile app (ikhtiyari)
+`app/` folder mein Expo (SDK 58) app hai. `app/.env.example` ko `.env` banayein, phir `npm install` aur `npx expo start`.
+
+Sirf apni ya ijazat wali videos download karein.
