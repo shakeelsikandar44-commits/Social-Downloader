@@ -1,0 +1,8 @@
+{
+  "name": "Social Downloader",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Social Downloader", "onAutoForward": "openBrowser" } },
+  "postCreateCommand": "pip install -r server/requirements.txt",
+  "postAttachCommand": "RATE_LIMIT=10 bash start.sh"
+}
