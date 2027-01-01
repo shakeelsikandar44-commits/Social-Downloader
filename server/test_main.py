@@ -21,9 +21,25 @@ def test_rejects_bad_quality():
     assert get("https://youtu.be/abc", quality="4k").status_code == 400
 
 
-def test_api_key(monkeypatch):
-    monkeypatch.setattr(main, "API_KEY", "secret")
-    assert get("https://youtu.be/abc").status_code == 401
+def test_snapchat_allowed(monkeypatch):
+    assert get("https://snapchat.com.evil.com/x", platform="snapchat").status_code == 400
+    assert main.on_platform("https://www.snapchat.com/spotlight/abc", "snapchat")
+
+
+def test_expands_share_link(monkeypatch):
+    class Page:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def geturl(self):
+            return "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F1"
+
+    monkeypatch.setattr(main, "urlopen", lambda *a, **k: Page())
+    assert main.expand_short_link("https://fb.watch/x", "facebook") == "https://www.facebook.com/reel/1"
+    assert main.expand_short_link("https://youtu.be/x", "youtube") == "https://youtu.be/x"
 
 
 def test_home_page():

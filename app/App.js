@@ -6,8 +6,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 
 // .env file se aata hai (dekhein .env.example)
 const SERVER = process.env.EXPO_PUBLIC_SERVER_URL || 'http://192.168.1.10:8000';
-const API_KEY = process.env.EXPO_PUBLIC_API_KEY || '';
-const PLATFORMS = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' };
+const PLATFORMS = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', snapchat: 'Snapchat', facebook: 'Facebook' };
 
 export default function App() {
   const [platform, setPlatform] = useState('youtube');
@@ -15,7 +14,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
 
-  async function download(quality) {
+  async function download() {
     if (!url.trim()) return Alert.alert('Link paste karein');
     setBusy(true);
     setStatus('Video tayyar ho rahi hai...');
@@ -23,8 +22,8 @@ export default function App() {
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) throw new Error('Gallery ki ijazat zaroori hai.');
-      const query = `platform=${platform}&quality=${quality}&url=${encodeURIComponent(url.trim())}`;
-      const task = FileSystem.createDownloadResumable(`${SERVER}/download?${query}`, file, { headers: { 'X-API-Key': API_KEY } }, (p) => {
+      const query = `platform=${platform}&url=${encodeURIComponent(url.trim())}`;
+      const task = FileSystem.createDownloadResumable(`${SERVER}/download?${query}`, file, {}, (p) => {
         if (p.totalBytesExpectedToWrite > 0) {
           setStatus(`Download: ${Math.round((p.totalBytesWritten / p.totalBytesExpectedToWrite) * 100)}%`);
         }
@@ -58,11 +57,9 @@ export default function App() {
       <Text style={s.label}>Video link</Text>
       <TextInput style={[s.box, s.input]} value={url} onChangeText={setUrl} editable={!busy}
         placeholder={`${PLATFORMS[platform]} ka link paste karein`} placeholderTextColor="#777" autoCapitalize="none" autoCorrect={false} />
-      {[['hd', 'Download in HD Quality'], ['normal', 'Download in Normal Quality']].map(([q, label]) => (
-        <Pressable key={q} style={[s.button, q === 'normal' && s.secondary, busy && s.off]} disabled={busy} onPress={() => download(q)}>
-          <Text style={s.buttonText}>{label}</Text>
-        </Pressable>
-      ))}
+      <Pressable style={[s.button, busy && s.off]} disabled={busy} onPress={download}>
+        <Text style={s.buttonText}>Download</Text>
+      </Pressable>
       {busy && <ActivityIndicator color="#fff" />}
       <Text style={s.status}>{status}</Text>
     </ScrollView>
@@ -78,7 +75,6 @@ const s = StyleSheet.create({
   picker: { color: '#fff' },
   input: { color: '#fff', padding: 16 },
   button: { backgroundColor: '#e5383b', borderRadius: 12, padding: 16, alignItems: 'center' },
-  secondary: { backgroundColor: '#3a3a46' },
   off: { opacity: 0.5 },
   buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   status: { color: '#ddd', textAlign: 'center' },
