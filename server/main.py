@@ -21,6 +21,7 @@ HOSTS = {
 HEIGHT = {"hd": 1080, "normal": 480}
 MAX_BYTES = int(os.getenv("MAX_MB", "300")) * 1024 * 1024
 SLOTS = threading.BoundedSemaphore(int(os.getenv("MAX_JOBS", "3")))
+PROGRESS = {}  # job id -> {"stage": ..., "percent": ...}
 
 
 def on_platform(url, platform):
@@ -59,8 +60,13 @@ def health():
     return {"ok": True}
 
 
+@app.get("/progress")
+def progress(job: str):
+    return PROGRESS.get(job, {"stage": "prepare", "percent": None})
+
+
 @app.get("/download")
-def download(url: str, platform: str, quality: str = "hd"):
+def download(url: str, platform: str, quality: str = "hd", job: str = ""):
     if not on_platform(url, platform):
         raise HTTPException(400, "Link chune hue platform ka nahi hai.")
     url = expand_short_link(url, platform)
@@ -70,12 +76,26 @@ def download(url: str, platform: str, quality: str = "hd"):
     if not SLOTS.acquire(blocking=False):
         raise HTTPException(429, "Server masroof hai, thori der baad koshish karein.")
     folder = tempfile.mkdtemp()
+
+    def on_download(d):
+        total = d.get("total_bytes") or d.get("total_bytes_estimate")
+        if job and total and d["status"] == "downloading":
+            stage = "audio" if d.get("info_dict", {}).get("vcodec") == "none" else "video"
+            percent = min(100, int(d.get("downloaded_bytes", 0) * 100 / total))
+            PROGRESS[job] = {"stage": stage, "percent": percent}
+
+    def on_process(d):
+        if job:
+            PROGRESS[job] = {"stage": "merge", "percent": None}
+
     options = {
         "format": "bv*+ba/b",
         "format_sort": [f"res:{HEIGHT[quality]}", "vcodec:h264", "acodec:aac"],
         "merge_output_format": "mp4",
         "outtmpl": f"{folder}/video.%(ext)s",
         "noplaylist": True,
+        "progress_hooks": [on_download],
+        "postprocessor_hooks": [on_process],
         "max_filesize": MAX_BYTES,
         "socket_timeout": 30,
         # generic extractor band: server sirf in platforms tak jaye
@@ -96,6 +116,7 @@ def download(url: str, platform: str, quality: str = "hd"):
         raise HTTPException(422, "Video nahi mili. Private ya login wali video ho sakti hai.")
     finally:
         SLOTS.release()
+        PROGRESS.pop(job, None)
 
     return FileResponse(file, media_type="video/mp4", filename=file.name,
                         background=BackgroundTask(shutil.rmtree, folder, ignore_errors=True))

@@ -8,12 +8,26 @@ h1{margin:0 0 8px}label,small{color:#aaa}
 select,input,button{width:100%;border:0;border-radius:12px;padding:16px;font:inherit;background:#1d1d24;color:#fff}
 button{background:#e5383b;font-weight:600}button:disabled{opacity:.5}
 a{color:#7db7ff}p{text-align:center;margin:0}
+#w{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0}
+[hidden]{display:none!important}
+.ring{position:relative;width:132px;height:132px;display:grid;place-items:center}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+circle{fill:none;stroke-width:8;stroke:#2a2a34}
+#c{stroke:#e5383b;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:75;transition:stroke-dashoffset .5s,stroke .3s}
+.spin svg{animation:spin 1.1s linear infinite}
+#n{font-size:28px;font-weight:700}
+.busy #n:empty::after{content:"⬇";display:inline-block;animation:drop 1s ease-in-out infinite}
+.done #c{stroke:#2fbf71}
+@keyframes spin{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+@keyframes drop{0%,100%{transform:translateY(-7px)}50%{transform:translateY(7px)}}
+@media (prefers-reduced-motion:reduce){.spin svg,.busy #n::after{animation:none!important}}
 </style></head><body><main>
 <h1>Social Downloader</h1>
 <label for="p">Platform</label>
 <select id="p"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="snapchat">Snapchat</option><option value="facebook">Facebook</option></select>
 <label for="u">Video link</label><input id="u" type="url" placeholder="Link paste karein">
 <button id="b">Download</button>
+<div id="w" hidden><div class="ring" id="r"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" pathLength="100"/><circle id="c" cx="22" cy="22" r="18" pathLength="100"/></svg><span id="n"></span></div></div>
 <p id="s" aria-live="polite"></p><p><a id="a" hidden>Video save karein</a></p>
 <small>Sirf apni ya ijazat wali videos download karein.</small>
 </main><script>
@@ -22,19 +36,38 @@ const detect={youtube:/youtu\.?be/,instagram:/instagram\.com/,tiktok:/tiktok\.co
 // link paste karte hi sahi platform khud select ho jata hai
 $('u').oninput=()=>{for(const [name,re] of Object.entries(detect))if(re.test($('u').value))$('p').value=name};
 $('u').onkeydown=e=>{if(e.key==='Enter'&&!$('b').disabled)$('b').click()};
+const text={prepare:'Video dhoondi ja rahi hai...',video:'Video download ho rahi hai...',audio:'Audio download ho rahi hai...',merge:'Video tayyar ki ja rahi hai...',save:'Aap ke device mein save ho rahi hai...'};
+// percent null ho to circle ghoomta hai, warna utna bharta hai
+function show(stage,percent){
+  const known=percent!=null;
+  $('r').className='ring busy'+(known?'':' spin');
+  $('c').style.strokeDashoffset=known?100-percent:75;
+  $('n').textContent=known?percent+'%':'';
+  $('s').textContent=text[stage];
+}
 $('b').onclick=async()=>{
   const url=$('u').value.trim();
   if(!url){$('s').textContent='Link paste karein';return}
-  $('b').disabled=true;$('a').hidden=true;
-  $('s').textContent='Video tayyar ho rahi hai, intezar karein...';
+  const job=Date.now().toString(36)+Math.random().toString(36).slice(2);
+  let waiting=true;
+  $('b').disabled=true;$('b').textContent='Downloading...';$('a').hidden=true;$('w').hidden=false;
+  show('prepare',null);
+  const timer=setInterval(async()=>{
+    try{const p=await(await fetch('/progress?job='+job)).json();if(waiting)show(p.stage,p.percent)}catch{}
+  },700);
   try{
-    const r=await fetch('/download?'+new URLSearchParams({platform:$('p').value,url}));
+    const r=await fetch('/download?'+new URLSearchParams({platform:$('p').value,url,job}));
+    waiting=false;
     if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||'Download nahi ho saka')}
+    show('save',null);
+    const blob=await r.blob();
     if($('a').href)URL.revokeObjectURL($('a').href);
-    $('a').href=URL.createObjectURL(await r.blob());$('a').download=$('p').value+'-'+Date.now()+'.mp4';
+    $('a').href=URL.createObjectURL(blob);$('a').download=$('p').value+'-'+Date.now()+'.mp4';
     $('a').hidden=false;$('a').click();
-    $('s').textContent='✅ Video tayyar hai. Download shuru na ho to neeche link dabayein.';
-  }catch(e){$('s').textContent='❌ '+e.message}
-  $('b').disabled=false;
+    $('r').className='ring done';$('c').style.strokeDashoffset=0;$('n').textContent='✓';
+    $('s').textContent='Video download ho gayi. Na mile to neeche link dabayein.';
+  }catch(e){$('w').hidden=true;$('s').textContent='❌ '+e.message}
+  waiting=false;clearInterval(timer);
+  $('b').disabled=false;$('b').textContent='Download';
 };
 </script></body></html>

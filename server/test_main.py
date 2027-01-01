@@ -42,6 +42,31 @@ def test_expands_share_link(monkeypatch):
     assert main.expand_short_link("https://youtu.be/x", "youtube") == "https://youtu.be/x"
 
 
+def test_progress(monkeypatch):
+    seen = []
+
+    class Fake:
+        def __init__(self, options):
+            self.options = options
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def download(self, urls):
+            hook = self.options["progress_hooks"][0]
+            hook({"status": "downloading", "downloaded_bytes": 1, "total_bytes": 2})
+            seen.append(main.progress("j1"))
+            with open(self.options["outtmpl"].replace("%(ext)s", "mp4"), "wb") as f:
+                f.write(b"video")
+
+    monkeypatch.setattr(main, "YoutubeDL", Fake)
+    client.get("/download", params={"url": "https://youtu.be/abc", "platform": "youtube", "job": "j1"})
+    assert seen == [{"stage": "video", "percent": 50}] and "j1" not in main.PROGRESS
+
+
 def test_home_page():
     assert "Social Downloader" in client.get("/").text
 
