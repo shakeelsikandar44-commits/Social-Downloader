@@ -1,4 +1,5 @@
-import logging, os, shutil, tempfile, threading
+import logging, os, shutil, tempfile, threading, time
+from collections import defaultdict, deque
 from urllib.request import Request, urlopen
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -6,6 +7,7 @@ from urllib.parse import parse_qs, urlparse
 import deno
 import imageio_ffmpeg
 from fastapi import FastAPI, HTTPException
+from fastapi import Request as WebRequest
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from yt_dlp import YoutubeDL
@@ -22,6 +24,18 @@ HEIGHT = {"hd": 1080, "normal": 480}
 MAX_BYTES = int(os.getenv("MAX_MB", "300")) * 1024 * 1024
 SLOTS = threading.BoundedSemaphore(int(os.getenv("MAX_JOBS", "3")))
 PROGRESS = {}  # job id -> {"stage": ..., "percent": ...}
+RATE_LIMIT = int(os.getenv("RATE_LIMIT", "0"))  # downloads per IP per 10 minutes, 0 = off
+HITS = defaultdict(deque)
+
+
+def allow(ip):
+    now, hits = time.monotonic(), HITS[ip]
+    while hits and now - hits[0] > 600:
+        hits.popleft()
+    if len(hits) >= RATE_LIMIT:
+        return False
+    hits.append(now)
+    return True
 
 
 def on_platform(url, platform):
@@ -66,9 +80,11 @@ def progress(job: str):
 
 
 @app.get("/download")
-def download(url: str, platform: str, quality: str = "hd", job: str = ""):
+def download(request: WebRequest, url: str, platform: str, quality: str = "hd", job: str = ""):
     if not on_platform(url, platform):
         raise HTTPException(400, "This link does not match the selected platform.")
+    if RATE_LIMIT and not allow(request.client.host):
+        raise HTTPException(429, "Too many downloads. Please wait a few minutes.")
     url = expand_short_link(url, platform)
     if quality not in HEIGHT:
         raise HTTPException(400, "Invalid quality.")

@@ -7,4 +7,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY main.py index.html ./
 RUN useradd -m app
 USER app
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENV RATE_LIMIT=10 MAX_JOBS=2
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

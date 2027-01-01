@@ -67,6 +67,12 @@ def test_progress(monkeypatch):
     assert seen == [{"stage": "video", "percent": 50}] and "j1" not in main.PROGRESS
 
 
+def test_rate_limit(monkeypatch):
+    monkeypatch.setattr(main, "RATE_LIMIT", 2)
+    main.HITS.clear()
+    assert [main.allow("a") for _ in range(3)] == [True, True, False]
+
+
 def test_home_page():
     assert "Social Downloader" in client.get("/").text
 
