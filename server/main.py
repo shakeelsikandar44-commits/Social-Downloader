@@ -68,13 +68,13 @@ def progress(job: str):
 @app.get("/download")
 def download(url: str, platform: str, quality: str = "hd", job: str = ""):
     if not on_platform(url, platform):
-        raise HTTPException(400, "Link chune hue platform ka nahi hai.")
+        raise HTTPException(400, "This link does not match the selected platform.")
     url = expand_short_link(url, platform)
     if quality not in HEIGHT:
-        raise HTTPException(400, "Quality ghalat hai.")
+        raise HTTPException(400, "Invalid quality.")
 
     if not SLOTS.acquire(blocking=False):
-        raise HTTPException(429, "Server masroof hai, thori der baad koshish karein.")
+        raise HTTPException(429, "The server is busy. Please try again shortly.")
     folder = tempfile.mkdtemp()
 
     def on_download(d):
@@ -109,11 +109,11 @@ def download(url: str, platform: str, quality: str = "hd", job: str = ""):
             ydl.download([url])
         file = next(Path(folder).glob("video.*"))
         if file.suffix != ".mp4" or file.stat().st_size > MAX_BYTES:
-            raise ValueError("file bari hai ya adhoori hai")
+            raise ValueError("file is too large or incomplete")
     except Exception:
         logging.exception("download failed")
         shutil.rmtree(folder, ignore_errors=True)
-        raise HTTPException(422, "Video nahi mili. Private ya login wali video ho sakti hai.")
+        raise HTTPException(422, "Could not download this video. It may be private or require a login.")
     finally:
         SLOTS.release()
         PROGRESS.pop(job, None)

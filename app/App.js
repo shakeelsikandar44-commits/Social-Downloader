@@ -15,13 +15,13 @@ export default function App() {
   const [status, setStatus] = useState('');
 
   async function download() {
-    if (!url.trim()) return Alert.alert('Link paste karein');
+    if (!url.trim()) return Alert.alert('Please paste a link');
     setBusy(true);
-    setStatus('Video tayyar ho rahi hai...');
+    setStatus('Preparing your video...');
     const file = `${FileSystem.cacheDirectory}video-${Date.now()}.mp4`;
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
-      if (!perm.granted) throw new Error('Gallery ki ijazat zaroori hai.');
+      if (!perm.granted) throw new Error('Gallery permission is required.');
       const query = `platform=${platform}&url=${encodeURIComponent(url.trim())}`;
       const task = FileSystem.createDownloadResumable(`${SERVER}/download?${query}`, file, {}, (p) => {
         if (p.totalBytesExpectedToWrite > 0) {
@@ -31,12 +31,12 @@ export default function App() {
       const result = await task.downloadAsync();
       if (result.status !== 200) {
         const body = await FileSystem.readAsStringAsync(file);
-        let message = 'Download nahi ho saka.';
+        let message = 'Download failed.';
         try { message = JSON.parse(body).detail; } catch {}
         throw new Error(message);
       }
       await MediaLibrary.saveToLibraryAsync(file);
-      setStatus('✅ Video gallery mein save ho gayi');
+      setStatus('✅ Video saved to your gallery');
     } catch (e) {
       setStatus(`❌ ${e.message}`);
     } finally {
@@ -56,7 +56,7 @@ export default function App() {
       </View>
       <Text style={s.label}>Video link</Text>
       <TextInput style={[s.box, s.input]} value={url} onChangeText={setUrl} editable={!busy}
-        placeholder={`${PLATFORMS[platform]} ka link paste karein`} placeholderTextColor="#777" autoCapitalize="none" autoCorrect={false} />
+        placeholder={`${PLATFORMS[platform]} link: paste it here`} placeholderTextColor="#777" autoCapitalize="none" autoCorrect={false} />
       <Pressable style={[s.button, busy && s.off]} disabled={busy} onPress={download}>
         <Text style={s.buttonText}>Download</Text>
       </Pressable>
