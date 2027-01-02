@@ -94,6 +94,16 @@ def home():
     return FileResponse(Path(__file__).with_name("index.html"))
 
 
+@app.get("/logo.svg")
+def logo():
+    return FileResponse(Path(__file__).with_name("logo.svg"))
+
+
+@app.get("/favicon.png")
+def favicon():
+    return FileResponse(Path(__file__).with_name("favicon.png"))
+
+
 @app.get("/health")
 def health():
     return {"ok": True}

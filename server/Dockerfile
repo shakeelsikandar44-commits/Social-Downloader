@@ -4,7 +4,7 @@ COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY main.py index.html ./
+COPY main.py index.html logo.svg favicon.png ./
 RUN useradd -m app
 USER app
 ENV RATE_LIMIT=10 MAX_JOBS=2
