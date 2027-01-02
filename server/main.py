@@ -1,5 +1,6 @@
-import logging, os, shutil, tempfile, threading, time
+import logging, os, re, shutil, tempfile, threading, time
 from collections import defaultdict, deque
+from html import unescape
 from urllib.request import Request, urlopen
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -11,6 +12,7 @@ from fastapi import Request as WebRequest
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from yt_dlp import YoutubeDL
+from yt_dlp.utils import DownloadError
 
 app = FastAPI()
 HOSTS = {
@@ -64,6 +66,29 @@ def expand_short_link(url, platform):
     return final if on_platform(final, platform) else url
 
 
+def snapchat_video(url, path):
+    """yt-dlp fail ho to Snapchat page se video ka direct link nikal kar download karta hai."""
+    headers = {"User-Agent": "Mozilla/5.0"}
+    with urlopen(Request(url, headers=headers), timeout=20) as r:
+        page = r.read().decode("utf-8", "replace")
+    match = (re.search(r'<meta[^>]+property="og:video(?::secure_url)?"[^>]+content="([^"]+)"', page)
+             or re.search(r'"contentUrl"\s*:\s*"([^"]+)"', page))
+    if not match:
+        raise ValueError("no video link on Snapchat page")
+    video = unescape(match[1]).replace("\\u0026", "&").replace("\\/", "/")
+    parsed = urlparse(video)
+    # sirf Snapchat ke CDN se download
+    if parsed.scheme != "https" or not (parsed.hostname or "").endswith(".sc-cdn.net"):
+        raise ValueError("unexpected video host")
+    size = 0
+    with urlopen(Request(video, headers=headers), timeout=30) as r, open(path, "wb") as f:
+        while chunk := r.read(1 << 16):
+            size += len(chunk)
+            if size > MAX_BYTES:
+                raise ValueError("file is too large")
+            f.write(chunk)
+
+
 @app.get("/")
 def home():
     return FileResponse(Path(__file__).with_name("index.html"))
@@ -113,7 +138,9 @@ def download(request: WebRequest, url: str, platform: str, quality: str = "hd", 
         "progress_hooks": [on_download],
         "postprocessor_hooks": [on_process],
         "max_filesize": MAX_BYTES,
-        "socket_timeout": 30,
+        "socket_timeout": 20,
+        # kam retries: Cloudflare ~100 sec baad request kaat deta hai
+        "extractor_retries": 1,
         # generic extractor band: server sirf in platforms tak jaye
         "allowed_extractors": [f"(?i).*{name}.*" for name in HOSTS],
         # pip se aane wale ffmpeg aur deno: alag install ki zaroorat nahi
@@ -121,15 +148,26 @@ def download(request: WebRequest, url: str, platform: str, quality: str = "hd", 
         "js_runtimes": {"deno": {"path": shutil.which("deno") or deno.find_deno_bin()}},
     }
     try:
-        with YoutubeDL(options) as ydl:
-            ydl.download([url])
-        file = next(Path(folder).glob("video.*"))
+        try:
+            with YoutubeDL(options) as ydl:
+                ydl.download([url])
+            file = next(Path(folder).glob("video.*"))
+        except Exception:
+            if platform != "snapchat":
+                raise
+            logging.exception("yt-dlp failed, trying Snapchat fallback")
+            file = Path(folder) / "video.mp4"
+            snapchat_video(url, file)
         if file.suffix != ".mp4" or file.stat().st_size > MAX_BYTES:
             raise ValueError("file is too large or incomplete")
-    except Exception:
+    except Exception as error:
         logging.exception("download failed")
         shutil.rmtree(folder, ignore_errors=True)
-        raise HTTPException(422, "Could not download this video. It may be private or require a login.")
+        message = "Could not download this video. It may be private or require a login."
+        if isinstance(error, DownloadError):
+            reason = re.sub(r"\x1b\[[0-9;]*m", "", str(error))
+            message += " Reason: " + reason.split("; please report")[0][:200]
+        raise HTTPException(422, message)
     finally:
         SLOTS.release()
         PROGRESS.pop(job, None)

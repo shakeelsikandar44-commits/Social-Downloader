@@ -57,7 +57,7 @@ $('b').onclick=async()=>{
   try{
     const r=await fetch('/download?'+new URLSearchParams({platform:$('p').value,url,job}));
     waiting=false;
-    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||'Download failed')}
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||'Download failed (error '+r.status+')')}
     show('save',null);
     const blob=await r.blob();
     if($('a').href)URL.revokeObjectURL($('a').href);
